@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- Dark Navy Outline -->
+  <rect x="2" y="1" width="12" height="13" fill="#182430"/>
+  <rect x="3" y="14" width="3" height="2" fill="#182430"/>
+  <rect x="10" y="14" width="3" height="2" fill="#182430"/>
+  <!-- Slate Blue-Grey Body -->
+  <rect x="3" y="2" width="10" height="11" fill="#8ca3b3"/>
+  <rect x="3" y="2" width="10" height="2" fill="#b4c8d6"/>
+  <rect x="11" y="2" width="2" height="11" fill="#5e7485"/>
+  <!-- Tan/Copper Straps -->
+  <rect x="5" y="2" width="1" height="11" fill="#b87c4c"/>
+  <rect x="10" y="2" width="1" height="11" fill="#b87c4c"/>
+  <!-- Eyes -->
+  <rect x="4" y="5" width="3" height="3" fill="#ffffff"/>
+  <rect x="9" y="5" width="3" height="3" fill="#ffffff"/>
+  <rect x="5" y="5" width="1" height="3" fill="#182430"/>
+  <rect x="10" y="5" width="1" height="3" fill="#182430"/>
+  <!-- Mouth -->
+  <rect x="6" y="10" width="4" height="1" fill="#2c3e4c"/>
+</svg>
