@@ -4,13 +4,17 @@ export interface ScriptFile {
 }
 
 function isPlainTsc(data: Uint8Array): boolean {
-  let head = '';
-  const limit = Math.min(data.length, 512);
-  for (let idx = 0; idx < limit; idx++) {
-    head += String.fromCharCode(data[idx]);
+  // Strip UTF-8 BOM if present
+  const start =
+    data.length >= 3 && data[0] === 0xef && data[1] === 0xbb && data[2] === 0xbf ? 3 : 0;
+
+  let full = '';
+  for (let idx = start; idx < data.length; idx++) {
+    full += String.fromCharCode(data[idx]);
   }
-  const clean = head.trimStart();
-  return clean.startsWith('#') || clean.startsWith('<') || /#\d{4}|<[A-Z]{3}/.test(head);
+  const clean = full.trimStart();
+  if (clean.length === 0) return true;
+  return clean.startsWith('#') || clean.startsWith('<') || /#\d{4}|<[A-Z]{3}/.test(full);
 }
 
 export function parseScript(buf: ArrayBuffer, fileName: string): ScriptFile {
