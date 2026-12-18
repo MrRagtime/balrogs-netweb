@@ -1,5 +1,3 @@
-import { ByteReader, ByteWriter } from '../binary/ByteStream';
-
 export interface PxeEntity {
   x: number;
   y: number;
@@ -10,23 +8,29 @@ export interface PxeEntity {
 }
 
 export function parsePxe(buffer: ArrayBuffer): PxeEntity[] {
-  const reader = new ByteReader(buffer);
-  const magic = reader.readAscii(4); // Reads "PXE\0"
-  if (magic !== 'PXE') {
-    throw new Error(`Invalid PXE header: expected "PXE", got "${magic}"`);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+
+    if (bytes.byteLength < 8) {
+    return [];
   }
 
-  const count = reader.readInt32();
+  const count = view.getUint32(4, true);
+  const remaining = bytes.byteLength - 8;
+  const stride = count > 0 && remaining === count * 16 ? 16 : 12;
   const entities: PxeEntity[] = [];
 
   for (let i = 0; i < count; i++) {
+    const base = 8 + i * stride;
+    if (base + 12 > bytes.length) break;
+
     entities.push({
-      x: reader.readUint16(),
-      y: reader.readUint16(),
-      flagId: reader.readUint16(),
-      eventId: reader.readUint16(),
-      npcType: reader.readUint16(),
-      flags: reader.readUint16(),
+      x: view.getUint16(base, true),
+      y: view.getUint16(base + 2, true),
+      flagId: view.getUint16(base + 4, true),
+      eventId: view.getUint16(base + 6, true),
+      npcType: view.getUint16(base + 8, true),
+      flags: view.getUint16(base + 10, true),
     });
   }
 
@@ -34,20 +38,27 @@ export function parsePxe(buffer: ArrayBuffer): PxeEntity[] {
 }
 
 export function serializePxe(entities: PxeEntity[]): ArrayBuffer {
-  const totalSize = 8 + entities.length * 12;
-  const writer = new ByteWriter(totalSize);
+  const totalBytes = 8 + entities.length * 12;
+  const buffer = new ArrayBuffer(totalBytes);
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
 
-  writer.writeAscii('PXE', 4); // Writes 'P','X','E', 0x00
-  writer.writeInt32(entities.length);
+  bytes[0] = 0x50; // 'P'
+  bytes[1] = 0x58; // 'X'
+  bytes[2] = 0x45; // 'E'
+  bytes[3] = 0x00;
+  view.setUint32(4, entities.length, true);
 
-  for (const ent of entities) {
-    writer.writeUint16(ent.x);
-    writer.writeUint16(ent.y);
-    writer.writeUint16(ent.flagId);
-    writer.writeUint16(ent.eventId);
-    writer.writeUint16(ent.npcType);
-    writer.writeUint16(ent.flags);
+  for (let i = 0; i < entities.length; i++) {
+    const ent = entities[i];
+    const base = 8 + i * 12;
+    view.setUint16(base, ent.x, true);
+    view.setUint16(base + 2, ent.y, true);
+    view.setUint16(base + 4, ent.flagId, true);
+    view.setUint16(base + 6, ent.eventId, true);
+    view.setUint16(base + 8, ent.npcType, true);
+    view.setUint16(base + 10, ent.flags, true);
   }
 
-  return writer.toArrayBuffer();
+  return buffer;
 }
