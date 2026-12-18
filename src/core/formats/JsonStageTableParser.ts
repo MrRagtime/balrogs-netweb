@@ -29,18 +29,25 @@ export async function parseCsPlus2026Campaigns(
   expansionJsonFiles: File[]
 ): Promise<CampaignStageGroup[]> {
   const expansionNames = new Map<string, string>();
+
   for (const expFile of expansionJsonFiles) {
     const rel = (
-      (expFile as File & { webkitRelativePath?: string }).webkitRelativePath || expFile.name
+      (expFile as File & { webkitRelativePath?: string }).webkitRelativePath ||
+      expFile.name
     ).replace(/\\/g, '/');
 
     if (isLanguageFolderPath(rel)) continue;
 
     const match = rel.match(/expansion\/([^/]+)\/expansion\.json$/i);
     if (!match) continue;
+
     const folderId = match[1].toLowerCase();
+
     try {
-      const parsed = JSON.parse(await expFile.text()) as { full_name?: string };
+      const parsed = JSON.parse(await expFile.text()) as {
+        full_name?: string;
+      };
+
       if (parsed.full_name) {
         expansionNames.set(folderId, parsed.full_name);
       }
@@ -49,41 +56,60 @@ export async function parseCsPlus2026Campaigns(
     }
   }
 
-  // Store raw partial JSON objects first so expansions can inherit missing fields from "main"
-  const rawGrouped = new Map<string, Map<number, CsPlus2026MetadataJson>>();
+  const rawGrouped = new Map<
+    string,
+    Map<number, CsPlus2026MetadataJson>
+  >();
 
   for (const file of metadataFiles) {
     const rel = (
-      (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name
+      (file as File & { webkitRelativePath?: string }).webkitRelativePath ||
+      file.name
     ).replace(/\\/g, '/');
 
     if (isLanguageFolderPath(rel)) continue;
 
-    const tableMatch = rel.match(/stage\/table\/(\d+)\/metadata\.json$/i);
+    // Matches both "Stage/Table/1/Metadata.json" and direct "Table/1/Metadata.json" folder picks
+    const tableMatch = rel.match(
+      /(?:^|\/)table\/(\d+)\/metadata\.json$/i
+    );
+
     if (!tableMatch) continue;
 
     const stageIdx = parseInt(tableMatch[1], 10);
     const expMatch = rel.match(/expansion\/([^/]+)\//i);
-    const campaignId = expMatch ? expMatch[1].toLowerCase() : 'main';
+    const campaignId = expMatch
+      ? expMatch[1].toLowerCase()
+      : 'main';
 
     if (!rawGrouped.has(campaignId)) {
-      rawGrouped.set(campaignId, new Map<number, CsPlus2026MetadataJson>());
+      rawGrouped.set(
+        campaignId,
+        new Map<number, CsPlus2026MetadataJson>()
+      );
     }
 
     try {
-      const raw = JSON.parse(await file.text()) as CsPlus2026MetadataJson;
+      const raw = JSON.parse(
+        await file.text()
+      ) as CsPlus2026MetadataJson;
+
       rawGrouped.get(campaignId)!.set(stageIdx, raw);
     } catch (err) {
       console.warn(`Skipped ${rel}:`, err);
     }
   }
 
-  const mainRawMap = rawGrouped.get('main') ?? new Map<number, CsPlus2026MetadataJson>();
+  const mainRawMap =
+    rawGrouped.get('main') ??
+    new Map<number, CsPlus2026MetadataJson>();
+
   const results: CampaignStageGroup[] = [];
 
   const sortedIds = Array.from(rawGrouped.keys()).sort((a, b) => {
     if (a === 'main') return -1;
     if (b === 'main') return 1;
+
     return a.localeCompare(b);
   });
 
@@ -92,8 +118,15 @@ export async function parseCsPlus2026Campaigns(
     const entries: StageEntry[] = [];
 
     for (const [stageIdx, raw] of stageMap) {
-      const base = cid !== 'main' ? mainRawMap.get(stageIdx) : undefined;
-      const merged: CsPlus2026MetadataJson = { ...base, ...raw };
+      const base =
+        cid !== 'main'
+          ? mainRawMap.get(stageIdx)
+          : undefined;
+
+      const merged: CsPlus2026MetadataJson = {
+        ...base,
+        ...raw,
+      };
 
       entries.push({
         index: stageIdx,
@@ -110,9 +143,13 @@ export async function parseCsPlus2026Campaigns(
     }
 
     entries.sort((a, b) => a.index - b.index);
+
     results.push({
       campaignId: cid,
-      campaignName: cid === 'main' ? 'Main Game' : expansionNames.get(cid) ?? cid,
+      campaignName:
+        cid === 'main'
+          ? 'Main Game'
+          : expansionNames.get(cid) ?? cid,
       stages: entries,
     });
   }
