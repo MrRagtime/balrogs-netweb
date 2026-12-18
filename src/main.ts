@@ -634,6 +634,34 @@ async function ingestFiles(
     campaignGroups = [];
     activeTabId = null;
     lastStageSource = 'Fallback (.pxm filenames)';
+      const openedExeOnly =
+    !replaceExisting &&
+    loadedMaps.size === 0 &&
+    Array.from(files).some((f) => f.name.toLowerCase().endsWith('.exe'));
+
+  if (openedExeOnly) {
+    const exeName =
+      Array.from(files).find((f) => f.name.toLowerCase().endsWith('.exe'))?.name ??
+      'Executable';
+    workspaceEl.innerHTML = [
+      '<div style="padding:20px; color:var(--text-main);">',
+      `<h3 style="margin:0 0 8px; color:var(--brand-color);">Loaded ${exeName}</h3>`,
+      `<p style="margin:0 0 12px; color:var(--text-muted);">Stage list: <strong>${lastStageSource}</strong>. Because browsers block web apps from reading folders automatically when only an <code>.exe</code> is picked, select your game's <code>data/</code> folder below to load all maps, tilesets, backgrounds, and CS+ 2026 tables:</p>`,
+      '<button id="exe-merge-data-btn" class="mm-btn mm-btn-primary">Select Game data/ Folder</button>',
+      '</div>',
+    ].join('');
+
+    document.getElementById('exe-merge-data-btn')?.addEventListener('click', () => {
+      const mergeFolder = document.createElement('input');
+      mergeFolder.type = 'file';
+      mergeFolder.webkitdirectory = true;
+      mergeFolder.multiple = true;
+      mergeFolder.onchange = () => {
+        if (mergeFolder.files) ingestFiles(mergeFolder.files, false);
+      };
+      mergeFolder.click();
+    });
+  }
   }
 
   let stageTblFile: File | null = null;

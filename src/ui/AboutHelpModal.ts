@@ -189,6 +189,7 @@ export function showAboutHelpModal(
       'width:480px; max-width:92vw; background:var(--bg-panel); color:var(--text-main); border:1px solid var(--border); border-radius:3px; display:flex; flex-direction:column; box-shadow:0 8px 28px rgba(0,0,0,0.65);';
 
     box.innerHTML = [
+      '<h3 style="margin:0 0 8px; color:var(--brand-color); font-size:15px; display:flex; align-items:center; justify-content:center; gap:8px;"><img src="./favicon.svg" width="192" height="192" style="image-rendering:pixelated;" alt="" />Balrog\'s NetWeb</h3>',
       '<div style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; background:var(--bg-header); border-bottom:1px solid var(--border); font-weight:bold;">',
       '<span>About — Balrog\'s NetWeb</span>',
       '<button id="mm-modal-close" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:18px;">×</button>',
