@@ -1025,13 +1025,14 @@ function renderSidebar(): void {
           openMapTab(resolvedKey, group.campaignId, stage.index);
         } else {
           workspaceEl.innerHTML = [
-            '',
+            '<div style="padding:20px; color:var(--text-main);">',
             `<p>Stage metadata loaded for <strong>${stage.name || stage.filename}</strong> (<code>${expectedFilename}</code>), but the <code>.pxm</code> map file isn't loaded yet.</p>`,
-            '',
-            `<button id="prompt-open-files" class="mm-btn mm-btn-primary">Select ${expectedFilename} (or data/ files)</button>`,
+            '<p style="color:var(--text-muted); font-size:12px;">In Cave Story+ 2026, Main Game maps are located inside <code>data/Stages/</code>.</p>',
+            '<div style="display:flex; gap:8px; margin-top:10px;">',
+            `<button id="prompt-open-files" class="mm-btn mm-btn-primary">Select ${expectedFilename} (from data/Stages/)</button>`,
             '<button id="prompt-open-folder" class="mm-btn">Open data/ Folder</button>',
-            '',
-            '',
+            '</div>',
+            '</div>',
           ].join('');
 
           document
