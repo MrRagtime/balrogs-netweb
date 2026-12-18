@@ -1427,11 +1427,15 @@ function showMapViewport(tabId: string, map: PxmMap): void {
 
   const renderer = new MapRenderer(canvas);
 
-  const getTileSize = (): number => {
+    const getTileSize = (): number => {
     const ts = loadedTilesets.get(session.selectedTileset);
-
-    return ts && ts.width >= 512 ? 32 : 16;
+    if (!ts) return 16;
+    const fname = splitAssetKey(session.selectedTileset).filename;
+    if (/\.0\.[^.]+$/i.test(fname)) return 16;
+    if (/\.1\.[^.]+$/i.test(fname)) return 32;
+    return ts.width >= 512 || ts.height >= 512 ? 32 : 16;
   };
+
 
   const updateActiveTilePreview = (tileId: number): void => {
     tileLabel.textContent = `Tile: ${tileId}`;

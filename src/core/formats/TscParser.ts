@@ -3,67 +3,58 @@ export interface ScriptFile {
   isEncrypted: boolean;
 }
 
-/**
- * Decodes a .tsc (ciphered) or .sjs (plain-text) buffer.
- */
+function looksLikePlainTsc(bytes: Uint8Array): boolean {
+  const sampleLen = Math.min(bytes.length, 512);
+  let sample = '';
+  for (let i = 0; i < sampleLen; i++) {
+    sample += String.fromCharCode(bytes[i]);
+  }
+  const trimmed = sample.trimStart();
+  if (trimmed.startsWith('#') || trimmed.startsWith('<')) return true;
+  if (/#\d{4}/.test(sample) || /<[A-Z]{3}/.test(sample)) return true;
+  return false;
+}
+
 export function parseScript(buffer: ArrayBuffer, filename: string): ScriptFile {
-  const raw = new Uint8Array(buffer);
-  const isSjs = filename.toLowerCase().endsWith('.sjs');
+  const bytes = new Uint8Array(buffer);
+  const lower = filename.toLowerCase();
 
-  if (raw.length === 0) {
-    return { text: '', isEncrypted: !isSjs };
+  // .sjs files or unencrypted CS+ 2026 .tsc files are plain UTF-8 text
+  if (lower.endsWith('.sjs') || bytes.length === 0 || looksLikePlainTsc(bytes)) {
+    return {
+      text: new TextDecoder('utf-8').decode(bytes),
+      isEncrypted: false,
+    };
   }
 
-  const decoded = new Uint8Array(raw.length);
+  // Classic Cave Story .tsc XOR cipher: key byte is at floor(length / 2)
+  const key = bytes[Math.floor(bytes.length / 2)];
+  const decoded = new Uint8Array(bytes.length);
+  const mid = Math.floor(bytes.length / 2);
 
-  if (isSjs) {
-    decoded.set(raw);
-  } else {
-    const keyIndex = Math.floor(raw.length / 2);
-    const cipher = raw[keyIndex];
-
-    for (let i = 0; i < raw.length; i++) {
-      if (i === keyIndex) {
-        decoded[i] = raw[i]; // Key byte itself is stored unshifted
-      } else {
-        decoded[i] = (raw[i] - cipher) & 0xff;
-      }
-    }
+  for (let i = 0; i < bytes.length; i++) {
+    decoded[i] = i === mid ? bytes[i] : (bytes[i] - key) & 0xff;
   }
 
-  // 'windows-1252' preserves 1-to-1 single-byte mapping for standard CS scripts;
-  // swap to 'shift-jis' if editing Japanese scripts.
-  const decoder = new TextDecoder('windows-1252');
   return {
-    text: decoder.decode(decoded),
-    isEncrypted: !isSjs,
+    text: new TextDecoder('utf-8', { fatal: false }).decode(decoded),
+    isEncrypted: true,
   };
 }
 
-/**
- * Encodes script text back to .tsc (ciphered) or .sjs (plain-text) bytes.
- */
-export function serializeScript(text: string, encrypt: boolean): ArrayBuffer {
-  const raw = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) {
-    raw[i] = text.charCodeAt(i) & 0xff;
+export function serializeScript(script: ScriptFile): ArrayBuffer {
+  const encoded = new TextEncoder().encode(script.text);
+  if (!script.isEncrypted || encoded.length === 0) {
+    return encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength);
   }
 
-  if (!encrypt || raw.length === 0) {
-    return raw.buffer;
+  const mid = Math.floor(encoded.length / 2);
+  const key = encoded[mid];
+  const out = new Uint8Array(encoded.length);
+
+  for (let i = 0; i < encoded.length; i++) {
+    out[i] = i === mid ? encoded[i] : (encoded[i] + key) & 0xff;
   }
 
-  const encoded = new Uint8Array(raw.length);
-  const keyIndex = Math.floor(raw.length / 2);
-  const cipher = raw[keyIndex];
-
-  for (let i = 0; i < raw.length; i++) {
-    if (i === keyIndex) {
-      encoded[i] = cipher;
-    } else {
-      encoded[i] = (raw[i] + cipher) & 0xff;
-    }
-  }
-
-  return encoded.buffer;
+  return out.buffer;
 }
