@@ -35,10 +35,25 @@ export function parsePxm(buffer: ArrayBuffer): PxmMap {
 
       // 16-bit tiles (1 or more layers, e.g., 906 = 10 + 28*16*2, 1802 = 10 + 28*16*2*2)
       if (rem10 % (tileCount * 2) === 0) {
+        const layerCount = rem10 / (tileCount * 2);
         const tiles = new Uint8Array(tileCount);
+
+        // Layer 0 (base / back layer)
         for (let i = 0; i < tileCount; i++) {
           tiles[i] = view.getUint16(10 + i * 2, true) & 0xff;
         }
+
+        // If the XPXM map has additional foreground layers (layer 1+), overlay non-zero tiles
+        for (let layer = 1; layer < layerCount; layer++) {
+          const layerOffset = 10 + layer * tileCount * 2;
+          for (let i = 0; i < tileCount; i++) {
+            const fgTile = view.getUint16(layerOffset + i * 2, true) & 0xff;
+            if (fgTile !== 0) {
+              tiles[i] = fgTile;
+            }
+          }
+        }
+
         return { width: w6, height: h8, tiles };
       }
 
