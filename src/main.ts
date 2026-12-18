@@ -1,5 +1,4 @@
 import './styles/magica.css';
-
 import {
   parsePxm,
   serializePxm,
@@ -38,7 +37,6 @@ import {
   parseThemesInfo,
   EditorTheme,
 } from './core/formats/ThemeParser';
-
 import { HistoryManager } from './core/HistoryManager';
 import {
   loadTilesetImage,
@@ -46,7 +44,6 @@ import {
 } from './renderer/TilesetLoader';
 import { MapRenderer } from './renderer/MapRenderer';
 import { NpcSpriteResolver } from './renderer/NpcSpriteResolver';
-
 import { TilesetPalette } from './ui/TilesetPalette';
 import { StageTableEditor } from './ui/StageTableEditor';
 import { ScriptEditorView } from './ui/ScriptEditorView';
@@ -164,9 +161,10 @@ function makeAssetKey(campaignId: string, filename: string): string {
   return `${campaignId}:${filename}`;
 }
 
-function splitAssetKey(
-  key: string
-): { campaignId: string; filename: string } {
+function splitAssetKey(key: string): {
+  campaignId: string;
+  filename: string;
+} {
   const sep = key.indexOf(':');
 
   return sep !== -1
@@ -246,6 +244,7 @@ function compositeExpansionImage(
   }
 
   outCtx.putImageData(outImg, 0, 0);
+
   return out;
 }
 
@@ -259,6 +258,7 @@ function findStageMeta(
   if (group) {
     if (stageIndex !== null && stageIndex !== undefined) {
       const byIdx = group.stages.find((s) => s.index === stageIndex);
+
       if (byIdx) return byIdx;
     }
 
@@ -308,10 +308,12 @@ function resolveBestTilesetKey(
 
   if (campaignId !== 'main') {
     const exp = findIn(campaignId);
+
     if (exp) return exp;
   }
 
   const base = findIn('main');
+
   if (base) return base;
 
   return keys.find((k) => /\.1\.[^.]+$/i.test(k)) ?? keys[0] ?? '';
@@ -354,6 +356,7 @@ themeSelect.addEventListener(
     lastThemeWheelTime = now;
 
     const total = themeSelect.options.length;
+
     if (total === 0) return;
 
     const step = e.deltaY > 0 ? 1 : -1;
@@ -425,6 +428,7 @@ function renderOpenTabs(): void {
       : `${prefix}${sess.displayFilename}`;
 
     const tab = document.createElement('div');
+
     tab.className = `mm-map-tab${tabId === activeTabId ? ' active' : ''}`;
 
     const labelSpan = document.createElement('span');
@@ -437,6 +441,7 @@ function renderOpenTabs(): void {
 
     closeBtn.onclick = (e) => {
       e.stopPropagation();
+
       openMapTabs.delete(tabId);
 
       if (activeTabId === tabId) {
@@ -485,6 +490,7 @@ function openMapTab(
   stageIndex: number | null = null
 ): void {
   const map = loadedMaps.get(mapKey);
+
   if (!map) return;
 
   const {
@@ -550,9 +556,10 @@ function unloadMod(): void {
   mapFilterInput.value = '';
   folderPicker.value = '';
   filePicker.value = '';
-
   unloadBtn.disabled = true;
+
   window.onkeydown = null;
+
   menuStatus.textContent = 'No data/ folder loaded';
   fileListEl.innerHTML = '';
 
@@ -565,7 +572,10 @@ function unloadMod(): void {
 unloadBtn.onclick = unloadMod;
 
 function downloadBinary(buffer: ArrayBuffer, filename: string): void {
-  const blob = new Blob([buffer], { type: 'application/octet-stream' });
+  const blob = new Blob([buffer], {
+    type: 'application/octet-stream',
+  });
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
 
@@ -662,6 +672,7 @@ async function ingestFiles(
     npcTable = [];
     campaignGroups = [];
     activeTabId = null;
+
     lastStageSource = 'Fallback (.pxm filenames)';
   }
 
@@ -671,6 +682,7 @@ async function ingestFiles(
   const expansionJsonFiles: File[] = [];
 
   let csPlusExeFile: File | null = null;
+
   const otherExeFiles: File[] = [];
 
   let mrmapBinFile: File | null = null;
@@ -691,15 +703,38 @@ async function ingestFiles(
 
     try {
       if (lower.endsWith('.pxm')) {
-        loadedMaps.set(
-          makeAssetKey(campaignId, file.name),
-          parsePxm(await file.arrayBuffer())
+        const parsedMap = parsePxm(await file.arrayBuffer());
+
+        loadedMaps.set(makeAssetKey(campaignId, file.name), parsedMap);
+
+        const tableIdxMatch = relLower.match(
+          /stage\/table\/(\d+)\/[^/]+\.pxm$/i
         );
+
+        if (tableIdxMatch) {
+          loadedMaps.set(
+            makeAssetKey(campaignId, `__idx_${tableIdxMatch[1]}.pxm`),
+            parsedMap
+          );
+        }
       } else if (lower.endsWith('.pxe')) {
+        const parsedEnts = parsePxe(await file.arrayBuffer());
+
         loadedEntities.set(
           makeAssetKey(campaignId, file.name),
-          parsePxe(await file.arrayBuffer())
+          parsedEnts
         );
+
+        const tableIdxMatch = relLower.match(
+          /stage\/table\/(\d+)\/[^/]+\.pxe$/i
+        );
+
+        if (tableIdxMatch) {
+          loadedEntities.set(
+            makeAssetKey(campaignId, `__idx_${tableIdxMatch[1]}.pxe`),
+            parsedEnts
+          );
+        }
       } else if (lower.endsWith('.pxa')) {
         loadedTileAttrs.set(
           makeAssetKey(campaignId, file.name),
@@ -735,8 +770,13 @@ async function ingestFiles(
       } else if (lower.endsWith('entityinfo.txt')) {
         entityInfo = parseEntityInfo(await file.text());
       } else if (lower === 'themesinfo.txt') {
-        const folderName = relLower.split('/').slice(-2, -1)[0] || 'custom';
-        const customTheme = parseThemesInfo(folderName, await file.text());
+        const folderName =
+          relLower.split('/').slice(-2, -1)[0] || 'custom';
+
+        const customTheme = parseThemesInfo(
+          folderName,
+          await file.text()
+        );
 
         availableThemes.set(customTheme.id, customTheme);
         rebuildThemeDropdown(themeSelect.value);
@@ -760,7 +800,10 @@ async function ingestFiles(
   }
 
   for (const [assetKey, canvas] of loadedImages) {
-    const { campaignId: cid, filename: fname } = splitAssetKey(assetKey);
+    const {
+      campaignId: cid,
+      filename: fname,
+    } = splitAssetKey(assetKey);
 
     if (
       cid === 'main' &&
@@ -772,13 +815,21 @@ async function ingestFiles(
   }
 
   for (const [assetKey, expCanvas] of Array.from(loadedImages.entries())) {
-    const { campaignId: cid, filename: fname } = splitAssetKey(assetKey);
+    const {
+      campaignId: cid,
+      filename: fname,
+    } = splitAssetKey(assetKey);
 
     if (cid === 'main') continue;
 
     const isTs = loadedTilesets.has(assetKey);
     const baseCanvas = loadedImages.get(makeAssetKey('main', fname));
-    const merged = compositeExpansionImage(expCanvas, baseCanvas, isTs);
+
+    const merged = compositeExpansionImage(
+      expCanvas,
+      baseCanvas,
+      isTs
+    );
 
     loadedImages.set(assetKey, merged);
 
@@ -814,7 +865,9 @@ async function ingestFiles(
   }
 
   if (!resolvedStages && csPlusExeFile) {
-    const extracted = extractStagesFromExe(await csPlusExeFile.arrayBuffer());
+    const extracted = extractStagesFromExe(
+      await csPlusExeFile.arrayBuffer()
+    );
 
     if (extracted) {
       campaignGroups = [
@@ -827,6 +880,8 @@ async function ingestFiles(
 
       lastStageSource = `${csPlusExeFile.name} (${extracted.stages.length} stages)`;
       resolvedStages = true;
+    } else if (metadataJsonFiles.length === 0) {
+      lastStageSource = `${csPlusExeFile.name} (CS+ 2026 uses Stage/Table JSON — open data/ folder)`;
     }
   }
 
@@ -839,7 +894,10 @@ async function ingestFiles(
     if (groups.length > 0) {
       campaignGroups = groups;
 
-      const total = groups.reduce((acc, g) => acc + g.stages.length, 0);
+      const total = groups.reduce(
+        (acc, g) => acc + g.stages.length,
+        0
+      );
 
       lastStageSource = `CS+ 2026 JSON (${groups.length} campaigns, ${total} stages)`;
       resolvedStages = true;
@@ -848,7 +906,9 @@ async function ingestFiles(
 
   if (!resolvedStages && otherExeFiles.length > 0) {
     for (const exeFile of otherExeFiles) {
-      const extracted = extractStagesFromExe(await exeFile.arrayBuffer());
+      const extracted = extractStagesFromExe(
+        await exeFile.arrayBuffer()
+      );
 
       if (extracted) {
         campaignGroups = [
@@ -861,6 +921,7 @@ async function ingestFiles(
 
         lastStageSource = `${exeFile.name} (${extracted.stages.length} stages)`;
         resolvedStages = true;
+
         break;
       }
     }
@@ -917,7 +978,9 @@ async function ingestFiles(
 }
 
 folderPicker.addEventListener('change', () => {
-  if (folderPicker.files) ingestFiles(folderPicker.files, true);
+  if (folderPicker.files) {
+    ingestFiles(folderPicker.files, true);
+  }
 });
 
 filePicker.addEventListener('change', () => {
@@ -974,12 +1037,17 @@ function renderSidebar(): void {
 
     for (const stage of matchingStages) {
       const exactKey = Array.from(loadedMaps.keys()).find((k) => {
-        const { campaignId: cid, filename } = splitAssetKey(k);
+        const {
+          campaignId: cid,
+          filename,
+        } = splitAssetKey(k);
+
+        const stem = filename.replace(/.pxm$/i, '').toLowerCase();
 
         return (
           cid === group.campaignId &&
-          filename.replace(/.pxm$/i, '').toLowerCase() ===
-            stage.filename.toLowerCase()
+          (stem === stage.filename.toLowerCase() ||
+            stem === `__idx_${stage.index}`)
         );
       });
 
@@ -987,12 +1055,17 @@ function renderSidebar(): void {
         exactKey ??
         (group.campaignId !== 'main'
           ? Array.from(loadedMaps.keys()).find((k) => {
-              const { campaignId: cid, filename } = splitAssetKey(k);
+              const {
+                campaignId: cid,
+                filename,
+              } = splitAssetKey(k);
+
+              const stem = filename.replace(/.pxm$/i, '').toLowerCase();
 
               return (
                 cid === 'main' &&
-                filename.replace(/.pxm$/i, '').toLowerCase() ===
-                  stage.filename.toLowerCase()
+                (stem === stage.filename.toLowerCase() ||
+                  stem === `__idx_${stage.index}`)
               );
             })
           : undefined);
@@ -1024,15 +1097,18 @@ function renderSidebar(): void {
         if (resolvedKey) {
           openMapTab(resolvedKey, group.campaignId, stage.index);
         } else {
+          const sampleMaps =
+            Array.from(loadedMaps.keys()).slice(0, 5).join(', ') || 'none';
+
           workspaceEl.innerHTML = [
-            '<div style="padding:20px; color:var(--text-main);">',
+            '',
             `<p>Stage metadata loaded for <strong>${stage.name || stage.filename}</strong> (<code>${expectedFilename}</code>), but the <code>.pxm</code> map file isn't loaded yet.</p>`,
-            '<p style="color:var(--text-muted); font-size:12px;">In Cave Story+ 2026, Main Game maps are located inside <code>data/Stages/</code>.</p>',
-            '<div style="display:flex; gap:8px; margin-top:10px;">',
-            `<button id="prompt-open-files" class="mm-btn mm-btn-primary">Select ${expectedFilename} (from data/Stages/)</button>`,
-            '<button id="prompt-open-folder" class="mm-btn">Open data/ Folder</button>',
-            '</div>',
-            '</div>',
+            `<p style="color:var(--text-muted); font-size:11px;">Loaded .pxm keys (${loadedMaps.size} total): <code>${sampleMaps}</code></p>`,
+            '',
+            `<button id="prompt-open-files" class="mm-btn mm-btn-primary">Select ${expectedFilename} (or data/ files)</button>`,
+            'Open data/ Folder',
+            '',
+            '',
           ].join('');
 
           document
@@ -1050,7 +1126,12 @@ function renderSidebar(): void {
   }
 
   const unindexedMain = Array.from(loadedMaps.keys())
-    .filter((k) => k.startsWith('main:') && !usedMainMapKeys.has(k))
+    .filter(
+      (k) =>
+        k.startsWith('main:') &&
+        !usedMainMapKeys.has(k) &&
+        !k.includes('_idx')
+    )
     .sort((a, b) => a.localeCompare(b));
 
   for (const mapKey of unindexedMain) {
@@ -1062,13 +1143,15 @@ function renderSidebar(): void {
     }
 
     const isSelected =
-      activeSess?.mapKey === mapKey && activeSess?.campaignId === 'main';
+      activeSess?.mapKey === mapKey &&
+      activeSess?.campaignId === 'main';
 
     const li = document.createElement('li');
 
     li.className = `mm-map-item${isSelected ? ' active' : ''}`;
     li.textContent = label;
     li.title = displayFilename;
+
     li.onclick = () => openMapTab(mapKey, 'main', null);
 
     fileListEl.appendChild(li);
@@ -1128,6 +1211,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   const filename = session.displayFilename;
   const campaignId = session.campaignId;
   const baseName = filename.replace(/.pxm$/i, '');
+
   const pxeKey = makeAssetKey(campaignId, `${baseName}.pxe`);
 
   if (!loadedEntities.has(pxeKey)) {
@@ -1157,7 +1241,12 @@ function showMapViewport(tabId: string, map: PxmMap): void {
     return aParsed.filename.localeCompare(bParsed.filename);
   });
 
-  const stageMeta = findStageMeta(campaignId, baseName, session.stageIndex);
+  const stageMeta = findStageMeta(
+    campaignId,
+    baseName,
+    session.stageIndex
+  );
+
   const history = session.history;
 
   const spriteResolver = new NpcSpriteResolver(
@@ -1180,11 +1269,15 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   let hoveredTile: { x: number; y: number } | null = null;
   let rectStart: { x: number; y: number } | null = null;
   let selectedEntityIndex: number | null = null;
+
   let isPainting = false;
 
   const matchingScriptKey =
     Array.from(loadedScripts.keys()).find((k) => {
-      const { campaignId: cid, filename: fname } = splitAssetKey(k);
+      const {
+        campaignId: cid,
+        filename: fname,
+      } = splitAssetKey(k);
 
       return (
         cid === campaignId &&
@@ -1193,7 +1286,10 @@ function showMapViewport(tabId: string, map: PxmMap): void {
       );
     }) ??
     Array.from(loadedScripts.keys()).find((k) => {
-      const { campaignId: cid, filename: fname } = splitAssetKey(k);
+      const {
+        campaignId: cid,
+        filename: fname,
+      } = splitAssetKey(k);
 
       return (
         cid === 'main' &&
@@ -1336,10 +1432,18 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   const tileLabel = document.getElementById('selected-tile-label')!;
   const paletteTabName = document.getElementById('palette-tab-name')!;
   const coordsLabel = document.getElementById('coords-label')!;
+
   const undoBtn = document.getElementById('undo-btn') as HTMLButtonElement;
   const redoBtn = document.getElementById('redo-btn') as HTMLButtonElement;
 
-  attachHorizontalResizer(dockPalette, dockPalette, 'left', 120, 560);
+  attachHorizontalResizer(
+    paletteResizer,
+    dockPalette,
+    'left',
+    120,
+    560
+  );
+
   attachHorizontalResizer(
     inspectorResizer,
     entityInspector,
@@ -1368,6 +1472,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
       panStartY = e.clientY;
       panScrollLeft = mapScroll.scrollLeft;
       panScrollTop = mapScroll.scrollTop;
+
       mapScroll.style.cursor = 'grabbing';
     }
   });
@@ -1390,6 +1495,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
 
   const getTileSize = (): number => {
     const ts = loadedTilesets.get(session.selectedTileset);
+
     return ts && ts.width >= 512 ? 32 : 16;
   };
 
@@ -1439,7 +1545,10 @@ function showMapViewport(tabId: string, map: PxmMap): void {
 
     for (const targetCid of [campaignId, 'main']) {
       for (const [pxaKey, pxaData] of loadedTileAttrs) {
-        const { campaignId: pCid, filename: pxaName } = splitAssetKey(pxaKey);
+        const {
+          campaignId: pCid,
+          filename: pxaName,
+        } = splitAssetKey(pxaKey);
 
         if (pCid !== targetCid) continue;
 
@@ -1468,7 +1577,10 @@ function showMapViewport(tabId: string, map: PxmMap): void {
       let fallback: HTMLCanvasElement | null = null;
 
       for (const [imgKey, imgCanvas] of loadedImages) {
-        const { campaignId: iCid, filename: imgName } = splitAssetKey(imgKey);
+        const {
+          campaignId: iCid,
+          filename: imgName,
+        } = splitAssetKey(imgKey);
 
         if (iCid !== targetCid) continue;
 
@@ -1542,7 +1654,10 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   };
 
   const renderEntityInspector = (): void => {
-    if (selectedEntityIndex === null || !entities[selectedEntityIndex]) {
+    if (
+      selectedEntityIndex === null ||
+      !entities[selectedEntityIndex]
+    ) {
       entityInspector.innerHTML =
         'Entity Properties' +
         'Click an entity on the map to edit it, or click an empty tile to place a new entity.';
@@ -1575,7 +1690,6 @@ function showMapViewport(tabId: string, map: PxmMap): void {
       '',
       `<label style="flex:1;">X: <input id="ent-x" class="mm-input" type="number" value="${ent.x}" style="width:100%;" /></label>`,
       `<label style="flex:1;">Y: <input id="ent-y" class="mm-input" type="number" value="${ent.y}" style="width:100%;" /></label>`,
-      '',
       '',
       'Delete Entity',
     ].join('');
@@ -1617,10 +1731,12 @@ function showMapViewport(tabId: string, map: PxmMap): void {
     });
   };
 
-  const applySnapshot = (snap: {
-    tiles: Uint8Array;
-    entities: PxeEntity[];
-  }): void => {
+  const applySnapshot = (
+    snap: {
+      tiles: Uint8Array;
+      entities: PxeEntity[];
+    }
+  ): void => {
     map.tiles.set(snap.tiles);
 
     entities.length = 0;
@@ -1653,8 +1769,12 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   window.onkeydown = (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
+
       e.shiftKey ? performRedo() : performUndo();
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    } else if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key.toLowerCase() === 'y'
+    ) {
       e.preventDefault();
       performRedo();
     }
@@ -1671,7 +1791,14 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   };
 
   const paintAt = (x: number, y: number): void => {
-    if (x < 0 || x >= map.width || y < 0 || y >= map.height) return;
+    if (
+      x < 0 ||
+      x >= map.width ||
+      y < 0 ||
+      y >= map.height
+    ) {
+      return;
+    }
 
     map.tiles[y * map.width + x] = palette.getSelectedTile();
 
@@ -1683,7 +1810,12 @@ function showMapViewport(tabId: string, map: PxmMap): void {
   canvas.addEventListener('mousedown', (e) => {
     const { x, y } = getTileCoords(e);
 
-    if (x < 0 || x >= map.width || y < 0 || y >= map.height) {
+    if (
+      x < 0 ||
+      x >= map.width ||
+      y < 0 ||
+      y >= map.height
+    ) {
       return;
     }
 
@@ -1698,6 +1830,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
         );
 
         updateActiveTilePreview(sampled);
+
         return;
       }
 
@@ -1714,7 +1847,12 @@ function showMapViewport(tabId: string, map: PxmMap): void {
           floodFill(map, x, y, brush);
           redraw();
         } else if (drawTool === 'replace') {
-          replaceAllTiles(map, map.tiles[y * map.width + x], brush);
+          replaceAllTiles(
+            map,
+            map.tiles[y * map.width + x],
+            brush
+          );
+
           redraw();
         } else if (drawTool === 'rect') {
           rectStart = { x, y };
@@ -1753,9 +1891,14 @@ function showMapViewport(tabId: string, map: PxmMap): void {
     const { x, y } = getTileCoords(e);
 
     hoveredTile = { x, y };
+
     coordsLabel.textContent = `Tile: (${x}, ${y}) | Entities: ${entities.length}`;
 
-    if (isPainting && editorTab === 'tile' && drawTool === 'draw') {
+    if (
+      isPainting &&
+      editorTab === 'tile' &&
+      drawTool === 'draw'
+    ) {
       paintAt(x, y);
     } else {
       redraw();
@@ -1769,10 +1912,25 @@ function showMapViewport(tabId: string, map: PxmMap): void {
       editorTab === 'tile' &&
       drawTool === 'rect'
     ) {
-      const minX = Math.max(0, Math.min(rectStart.x, hoveredTile.x));
-      const maxX = Math.min(map.width - 1, Math.max(rectStart.x, hoveredTile.x));
-      const minY = Math.max(0, Math.min(rectStart.y, hoveredTile.y));
-      const maxY = Math.min(map.height - 1, Math.max(rectStart.y, hoveredTile.y));
+      const minX = Math.max(
+        0,
+        Math.min(rectStart.x, hoveredTile.x)
+      );
+
+      const maxX = Math.min(
+        map.width - 1,
+        Math.max(rectStart.x, hoveredTile.x)
+      );
+
+      const minY = Math.max(
+        0,
+        Math.min(rectStart.y, hoveredTile.y)
+      );
+
+      const maxY = Math.min(
+        map.height - 1,
+        Math.max(rectStart.y, hoveredTile.y)
+      );
 
       const brush = palette.getSelectedTile();
 
@@ -1783,6 +1941,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
       }
 
       rectStart = null;
+
       redraw();
     }
 
@@ -1802,6 +1961,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
 
     dockPalette.style.display = 'flex';
     paletteResizer.style.display = 'flex';
+
     entityInspector.style.display = 'none';
     inspectorResizer.style.display = 'none';
   };
@@ -1814,6 +1974,7 @@ function showMapViewport(tabId: string, map: PxmMap): void {
 
     dockPalette.style.display = 'none';
     paletteResizer.style.display = 'none';
+
     entityInspector.style.display = 'block';
     inspectorResizer.style.display = 'flex';
 
@@ -1839,13 +2000,16 @@ function showMapViewport(tabId: string, map: PxmMap): void {
 
   tabMapdata.onclick = openMapdataTab;
 
-  document.querySelectorAll<HTMLInputElement>('input[name="draw-tool"]').forEach((radio) => {
+  document
+  .querySelectorAll<HTMLInputElement>('input[name="draw-tool"]')
+  .forEach((radio) => {
     radio.addEventListener('change', () => {
       if (radio.checked) {
         drawTool = radio.value as 'draw' | 'fill' | 'replace' | 'rect';
       }
     });
   });
+
 
   document.getElementById('erase-tile-btn')!.onclick = () => {
     palette.setSelectedTile(
@@ -1857,17 +2021,26 @@ function showMapViewport(tabId: string, map: PxmMap): void {
     updateActiveTilePreview(0);
   };
 
-  document.getElementById('tileset-select')?.addEventListener('change', (e) => {
-    session.selectedTileset = (e.target as HTMLSelectElement).value;
+  document
+    .getElementById('tileset-select')
+    ?.addEventListener('change', (e) => {
+      session.selectedTileset = (
+        e.target as HTMLSelectElement
+      ).value;
 
-    refreshPalette();
-    redraw();
-  });
+      refreshPalette();
+      redraw();
+    });
 
-  document.getElementById('zoom-select')?.addEventListener('change', (e) => {
-    session.zoom = Number((e.target as HTMLSelectElement).value);
-    redraw();
-  });
+  document
+    .getElementById('zoom-select')
+    ?.addEventListener('change', (e) => {
+      session.zoom = Number(
+        (e.target as HTMLSelectElement).value
+      );
+
+      redraw();
+    });
 
   document.getElementById('chk-pxa')?.addEventListener('change', (e) => {
     showTileTypes = (e.target as HTMLInputElement).checked;
